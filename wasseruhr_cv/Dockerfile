@@ -7,6 +7,8 @@
 # Hardening follows BSI IT-Grundschutz SYS.1.6 (see SECURITY.md):
 # - Docker Official Image, pinned to version AND digest (A6). Dependabot proposes
 #   new patch versions and digests, CI builds, tests and scans them (A13, A14).
+#   Debian security updates released after the base image are installed at build
+#   time, so every build is current even before Docker rebuilds the base image.
 # - The service runs without root (A17, A18): start.py hands /data over to the
 #   service user and gives up root before the service touches any data.
 # - No setuid programs, no pip and no remote access in the image (A16).
@@ -23,21 +25,29 @@ LABEL org.opencontainers.image.title="Wasseruhr-CV" \
       org.opencontainers.image.version="${BUILD_VERSION}" \
       org.opencontainers.image.base.name="docker.io/library/python:3.12.16-slim-trixie"
 
+# The service only decodes still images. OPENCV_VIDEOIO_PRIORITY_FFMPEG=0 switches
+# off the video backend ffmpeg that the OpenCV wheel bundles: no OpenCV call can
+# reach it (see .github/grype.yaml).
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DATA_DIR=/data \
     MODEL_DIR=/opt/wasseruhr/model \
-    OPENCV_IO_MAX_IMAGE_PIXELS=25000000
+    OPENCV_IO_MAX_IMAGE_PIXELS=25000000 \
+    OPENCV_VIDEOIO_PRIORITY_FFMPEG=0
 
 WORKDIR /opt/wasseruhr
 
 COPY requirements.txt .
-# Packages pinned in requirements.txt; afterwards pip itself is removed (not
-# needed at runtime). Service user without login and home directory. setuid and
-# setgid bits are removed from all programs (su, mount, passwd …).
-RUN pip install -r requirements.txt \
+# Current Debian security updates first. Packages pinned in requirements.txt;
+# afterwards pip itself is removed (not needed at runtime). Service user without
+# login and home directory. setuid and setgid bits are removed from all programs
+# (su, mount, passwd …).
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install -r requirements.txt \
     && pip uninstall --yes pip \
     && groupadd --system --gid 10001 wasseruhr \
     && useradd --system --uid 10001 --gid 10001 --no-create-home --home-dir /nonexistent \

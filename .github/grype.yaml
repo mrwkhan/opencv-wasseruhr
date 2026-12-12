@@ -1,0 +1,19 @@
+# Grype configuration for the security scan (.github/workflows/security-scan.yaml).
+#
+# Every exception here needs a reason and must be as narrow as possible: one
+# package, one version, one location. When the version changes, the exception no
+# longer applies and the scan judges the new version afresh.
+ignore:
+  # ffmpeg 9.0.2 bundled in the wheel opencv-python-headless 5.1.0.95 (there is
+  # no newer wheel yet). The service never opens videos or streams: it decodes
+  # still images with cv2.imdecode, which does not use ffmpeg, and the image sets
+  # OPENCV_VIDEOIO_PRIORITY_FFMPEG=0, which removes the ffmpeg backend from
+  # OpenCV. The vulnerable code is therefore not reachable.
+  - package:
+      name: ffmpeg
+      version: 9.0.2
+      type: binary
+      location: "/usr/local/lib/python3.12/site-packages/opencv_python_headless.libs/**"
+    reason: >-
+      Bundled in opencv-python-headless; the service decodes still images only and
+      the image switches the ffmpeg backend off (OPENCV_VIDEOIO_PRIORITY_FFMPEG=0).

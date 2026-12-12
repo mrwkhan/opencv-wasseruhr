@@ -7,6 +7,8 @@ logic and the configuration files are checked."""
 import os
 import re
 import stat
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -247,6 +249,29 @@ def test_image_has_no_setuid_programs_no_pip_and_no_shell_healthcheck():
     assert re.search(r"useradd --system --uid 10001 .*--shell /usr/sbin/nologin", DOCKERFILE, re.S)
     assert re.search(r'HEALTHCHECK [^\n]*\\\n\s+CMD \["python"', DOCKERFILE)
     assert "USER" not in re.findall(r"^\w+", DOCKERFILE, re.M)  # start.py gives up root itself
+
+
+def test_image_installs_security_updates_and_switches_ffmpeg_off():
+    run = DOCKERFILE[DOCKERFILE.index("RUN "):]
+    assert run.index("apt-get upgrade --yes") < run.index("pip install")
+    assert "rm -rf /var/lib/apt/lists/*" in run
+    assert re.search(r"^\s+OPENCV_VIDEOIO_PRIORITY_FFMPEG=0$", DOCKERFILE, re.M)
+
+
+def test_ffmpeg_backend_can_be_switched_off():
+    probe = "import cv2; print([cv2.videoio_registry.getBackendName(b) for b in cv2.videoio_registry.getBackends()])"
+    backends = subprocess.run([sys.executable, "-c", probe], check=True, capture_output=True, text=True,
+                              env={**os.environ, "OPENCV_VIDEOIO_PRIORITY_FFMPEG": "0"}).stdout
+    assert "FFMPEG" not in backends, backends
+
+
+def test_scan_exceptions_are_narrow_and_justified():
+    rules = yaml.safe_load((ROOT / ".github" / "grype.yaml").read_text())["ignore"]
+    for rule in rules:
+        assert rule["reason"].strip()
+        package = rule["package"]
+        assert package["name"] and package["version"] and package["location"].startswith("/usr/local/lib/")
+    assert "config: .github/grype.yaml" in (ROOT / ".github" / "workflows" / "security-scan.yaml").read_text()
 
 
 def test_no_secrets_reach_the_image():

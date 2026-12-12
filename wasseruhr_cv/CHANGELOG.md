@@ -20,7 +20,9 @@ Containerisierung, see `SECURITY.md`.
   security rating by one point.
 - **Image:** base image pinned to version and digest (Python 3.12.16, Debian
   13), no setuid programs, no pip, OCI labels, healthcheck without a shell.
-  Weekly vulnerability scan and weekly base image updates.
+  Debian security updates are installed during the build. The video backend
+  ffmpeg bundled with OpenCV is switched off, because the service only reads
+  still images. Weekly vulnerability scan and weekly base image updates.
 - **HTTPS:** a key under `/ssl` that only root may read keeps working. It is
   copied into memory for the service user before root is given up.
 - **Docker Compose:** read-only file system, only five capabilities, limits for
@@ -48,8 +50,10 @@ Containerisierung, siehe `SECURITY.de.md`.
   Sicherheitsbewertung um einen Punkt.
 - **Image:** Basis-Image auf Version und Digest festgelegt (Python 3.12.16,
   Debian 13), keine setuid-Programme, kein pip, OCI-Labels, Healthcheck ohne
-  Shell. Wöchentlicher Schwachstellen-Scan und wöchentliche Updates des
-  Basis-Images.
+  Shell. Sicherheitsupdates von Debian werden beim Bauen installiert. Das mit
+  OpenCV gelieferte Video-Backend ffmpeg ist abgeschaltet, weil der Dienst nur
+  Einzelbilder liest. Wöchentlicher Schwachstellen-Scan und wöchentliche
+  Updates des Basis-Images.
 - **HTTPS:** Ein Schlüssel unter `/ssl`, den nur root lesen darf, funktioniert
   weiter. Er wird vor der Abgabe von root für den Dienstbenutzer in den
   Arbeitsspeicher kopiert.

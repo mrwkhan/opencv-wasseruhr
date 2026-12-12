@@ -4,7 +4,7 @@ name: Security scan
 # A13, A14): weekly, because new vulnerabilities become known without any change
 # here, and for every change. Fails if a high or critical vulnerability has a fix:
 # then update the base image or package (Dependabot usually proposes it already)
-# and publish a new version.
+# and publish a new version. Justified, narrow exceptions: .github/grype.yaml.
 on:
   push:
     branches: [main]
@@ -34,3 +34,4 @@ jobs:
           severity-cutoff: high
           fail-build: "true"
           output-format: table
+          config: .github/grype.yaml
