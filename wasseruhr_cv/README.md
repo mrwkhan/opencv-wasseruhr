@@ -9,6 +9,8 @@ and without cloud, and writes the checked meter reading to Home Assistant.
 - English and German: the pages follow your browser (switch EN/DE on the
   page), log and sensor follow Home Assistant
 - Optionally reachable in the local network via HTTP and/or HTTPS
+- Hardened along BSI IT-Grundschutz: runs without root, with its own AppArmor
+  profile
 
 Setup and usage: tab **Documentation**. Updating from 1.x: options and data
 are taken over automatically.
@@ -24,6 +26,8 @@ ohne Cloud, und schreibt den geprüften Zählerstand nach Home Assistant.
 - Deutsch und Englisch: Seiten folgen dem Browser (Umschalter EN/DE auf der
   Seite), Protokoll und Sensor folgen Home Assistant
 - Optional erreichbar im Heimnetz per HTTP und/oder HTTPS
+- Gehärtet nach BSI-IT-Grundschutz: läuft ohne Root, mit eigenem
+  AppArmor-Profil
 
 Einrichtung und Bedienung: Reiter **Dokumentation**. Update von 1.x: Optionen
 und Daten werden automatisch übernommen.

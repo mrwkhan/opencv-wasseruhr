@@ -32,12 +32,14 @@ updates:
       development:
         patterns: ["*"]
 
-  # Python base image: stay on 3.12; moving to a new Python version needs
-  # matching aarch64 wheels for OpenCV/numpy and is done deliberately.
+  # Python base image, pinned to version and digest (BSI SYS.1.6.A6, A14):
+  # weekly, so security fixes of Debian and Python arrive soon. Stay on 3.12;
+  # moving to a new Python version needs matching aarch64 wheels for
+  # OpenCV/numpy and is done deliberately.
   - package-ecosystem: docker
     directory: /wasseruhr_cv
     schedule:
-      interval: monthly
+      interval: weekly
     ignore:
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]

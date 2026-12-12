@@ -6,3 +6,16 @@
 icon.png
 logo.png
 translations
+# Loaded by the Supervisor from the repository, not part of the image
+apparmor.txt
+# Never in an image (BSI SYS.1.6.A8): access data, keys, own data
+**/.env
+**/*.env
+**/secrets*
+**/*.pem
+**/*.key
+**/*.crt
+**/*.p12
+**/data
+**/*.zip
+**/snapshot_*

@@ -4,6 +4,7 @@ secrets*
 .env.*
 *.pem
 *.key
+ha_token*
 
 # Running data and exports (original photos of the meter). The bundled model in
 # wasseruhr_cv/model/ is part of the repository on purpose – counter only, see tests/test_addon.py

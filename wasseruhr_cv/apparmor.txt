@@ -1,0 +1,52 @@
+#include <tunables/global>
+
+# AppArmor profile of the add-on (BSI IT-Grundschutz SYS.1.6.A21, A23).
+# The Supervisor loads it under the slug of the installed add-on and replaces
+# the profile name below. The service may read the container, but writes only
+# to its data and temporary files, starts only programs of the image and keeps
+# only the capabilities start.py needs to hand over /data and give up root.
+# The CI runs the image under this profile and fails on every denial.
+profile wasseruhr_cv flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # Network: Home Assistant and Supervisor API, own ports, name resolution
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+  network netlink raw,
+  network unix,
+  unix,
+
+  # Stop by the container runtime, Docker's init passes signals on
+  signal,
+
+  # Only for start.py while it is still root: hand over /data (chown,
+  # dac_override), switch to the service user (setgid, setuid); kill lets
+  # Docker's init (root) pass signals to the service user.
+  capability chown,
+  capability dac_override,
+  capability setgid,
+  capability setuid,
+  capability kill,
+
+  # Read everything in the container, map libraries and Python extensions
+  /** r,
+  /usr/** mr,
+
+  # Programs: Docker's init, Python, tools of the image (openssl for the
+  # self-signed certificate, a shell for administration via the runtime)
+  /{usr/,}sbin/docker-init ix,
+  /usr/local/bin/** ix,
+  /{usr/,}bin/** ix,
+
+  # Write only data, temporary files and shared memory (copy of the TLS key)
+  /data/ rw,
+  /data/** rwk,
+  /tmp/ rw,
+  /tmp/** rwk,
+  /dev/shm/ rw,
+  /dev/shm/** rwk,
+  /dev/null rw,
+  /dev/tty rw,
+}

@@ -1,5 +1,69 @@
 # Changelog
 
+## 2.1.0
+
+**English**
+
+Container hardening along the BSI IT-Grundschutz module SYS.1.6
+Containerisierung, see `SECURITY.md`.
+
+- **Without root:** the container starts as root only to hand the data folder
+  over to its own user (UID 10001, or the owner of the data folder if that is
+  not root) and then gives up root for good. The service has no capabilities
+  and cannot gain any (no-new-privileges).
+- **Update without data loss:** on the first start only the owners in the data
+  folder change, no file is changed or deleted. Data of 1.x is still taken
+  over, and going back to 2.0 keeps working. The CI checks this for every
+  version byte for byte (`tests/upgrade.sh`).
+- **AppArmor profile of its own** for the add-on: writes only to `/data` and
+  temporary files, only the programs of the image. Home Assistant raises the
+  security rating by one point.
+- **Image:** base image pinned to version and digest (Python 3.12.16, Debian
+  13), no setuid programs, no pip, OCI labels, healthcheck without a shell.
+  Debian security updates are installed during the build. The video backend
+  ffmpeg bundled with OpenCV is switched off, because the service only reads
+  still images. Weekly vulnerability scan and weekly base image updates.
+- **HTTPS:** a key under `/ssl` that only root may read keeps working. It is
+  copied into memory for the service user before root is given up.
+- **Docker Compose:** read-only file system, only five capabilities, limits for
+  memory, CPU, processes and log size, `init`. New `HA_TOKEN_FILE` for the
+  token as a Docker secret instead of a variable. A `./data` folder created
+  for root now belongs to UID 10001: use `sudo` to look into it on the host,
+  or create `./data` as your user before the first start.
+
+**Deutsch**
+
+Härtung des Containers nach dem BSI-IT-Grundschutz-Baustein SYS.1.6
+Containerisierung, siehe `SECURITY.de.md`.
+
+- **Ohne Root:** Der Container startet nur als root, um den Datenordner an den
+  eigenen Benutzer zu übergeben (UID 10001, oder der Eigentümer des
+  Datenordners, wenn das nicht root ist), und gibt root danach endgültig ab.
+  Der Dienst hat keine Capabilities und kann keine erlangen
+  (no-new-privileges).
+- **Update ohne Datenverlust:** Beim ersten Start ändern sich im Datenordner
+  nur die Eigentümer, keine Datei wird verändert oder gelöscht. Daten von 1.x
+  werden weiter übernommen, und der Weg zurück auf 2.0 funktioniert. Die CI
+  prüft das für jede Version Byte für Byte (`tests/upgrade.sh`).
+- **Eigenes AppArmor-Profil** für das Add-on: schreibt nur nach `/data` und in
+  temporäre Dateien, nur die Programme des Images. Home Assistant hebt die
+  Sicherheitsbewertung um einen Punkt.
+- **Image:** Basis-Image auf Version und Digest festgelegt (Python 3.12.16,
+  Debian 13), keine setuid-Programme, kein pip, OCI-Labels, Healthcheck ohne
+  Shell. Sicherheitsupdates von Debian werden beim Bauen installiert. Das mit
+  OpenCV gelieferte Video-Backend ffmpeg ist abgeschaltet, weil der Dienst nur
+  Einzelbilder liest. Wöchentlicher Schwachstellen-Scan und wöchentliche
+  Updates des Basis-Images.
+- **HTTPS:** Ein Schlüssel unter `/ssl`, den nur root lesen darf, funktioniert
+  weiter. Er wird vor der Abgabe von root für den Dienstbenutzer in den
+  Arbeitsspeicher kopiert.
+- **Docker Compose:** schreibgeschütztes Dateisystem, nur fünf Capabilities,
+  Grenzen für Speicher, CPU, Prozesse und Protokollgröße, `init`. Neu
+  `HA_TOKEN_FILE` für das Token als Docker-Secret statt als Variable. Ein für
+  root angelegter Ordner `./data` gehört jetzt UID 10001: auf dem Host mit
+  `sudo` hineinschauen oder `./data` vor dem ersten Start als eigener Benutzer
+  anlegen.
+
 ## 2.0.0
 
 **English**
