@@ -1,4 +1,4 @@
-fastapi==0.165.0
-uvicorn==0.54.0
+fastapi==0.166.0
+uvicorn==0.56.0
 opencv-python-headless==5.1.0.95
 numpy==2.5.5
