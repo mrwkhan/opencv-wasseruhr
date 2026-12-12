@@ -94,7 +94,8 @@ curl http://localhost:8099/health        # -> {"ok":true}
 ```
 
 Lernseite: `http://<host>:8099/`, Verwaltung: `http://<host>:8099/admin`. Für
-die automatische Ablesung `CAMERA`, `HA_URL` und `HA_TOKEN` setzen (siehe
+die automatische Ablesung `CAMERA` und `HA_URL` setzen und das Token als
+Docker-Secret mit `HA_TOKEN_FILE` übergeben (siehe
 [docker-compose.yml](docker-compose.yml)). Alle Daten liegen in `./data` und
 bleiben bei Neustarts und Updates erhalten:
 
@@ -104,6 +105,14 @@ data/
   templates/           daraus erzeugte Ziffern-Vorlagen, <ziffer>/<zeitstempel>_r<rolle>.png
   meter_reading.json   zuletzt bestätigter Zählerstand der Automatik
 ```
+
+Der Container läuft **ohne Root**: Beim Start übergibt er `./data` an den
+eigenen Benutzer (UID 10001) und gibt root danach ab. Gehört `./data` schon
+deinem Benutzer auf dem Host, bleibt dieser Eigentümer. Lege den Ordner also
+vor dem ersten Start als eigener Benutzer an, wenn du ohne `sudo` hineinschauen
+willst. Die Compose-Datei macht außerdem das Dateisystem schreibgeschützt,
+entzieht bis auf fünf alle Capabilities und begrenzt Speicher, CPU, Prozesse
+und Protokollgröße, siehe [SECURITY.de.md](SECURITY.de.md).
 
 Einstellungen über die Umgebungsvariablen in
 [docker-compose.yml](docker-compose.yml), siehe [Konfiguration](#konfiguration).
@@ -120,7 +129,10 @@ markiert eine unsichere Rolle.
 > **Sicherheit:** Der Dienst hat kein Passwort. Ports nur im Heimnetz
 > betreiben, nie im Router freigeben. Webseiten im Browser können ihm nichts
 > beibringen (Ursprungsprüfung), Bilder sind auf 10 MB und 25 Megapixel
-> begrenzt. Im Add-on sind HTTP und HTTPS im Heimnetz standardmäßig aus.
+> begrenzt. Im Add-on sind HTTP und HTTPS im Heimnetz standardmäßig aus. Der
+> Container läuft ohne Root-Rechte, das Add-on mit eigenem AppArmor-Profil. Wie
+> das den BSI-IT-Grundschutz-Baustein SYS.1.6 Containerisierung erfüllt, steht
+> in [SECURITY.de.md](SECURITY.de.md).
 
 > **Datenschutz:** Laufende Lernbilder zeigen die eigene Wasseruhr samt
 > Zählerständen. `data/` und Modell-Exporte (`*.zip`) sind deshalb per
@@ -236,7 +248,8 @@ Umgebungsvariablen. Schalter sind im Add-on Kippschalter; in Docker nehmen sie
 | `LOG_LEVEL` | `log_level` | `INFO` | `DEBUG` zeigt auch übersprungene Duplikate |
 | `PORT` | – | `8099` | Hauptport (Add-on: Ingress/intern, Docker: der freigegebene Port) |
 | `HA_URL` | – | `http://supervisor/core/api` | REST-API von HA, für Docker z. B. `http://homeassistant.local:8123/api` |
-| `HA_TOKEN` | – | im Add-on automatisch | langlebiges Zugriffstoken (Docker: in `.env`, nie ins Repository) |
+| `HA_TOKEN` | – | im Add-on automatisch | langlebiges Zugriffstoken (Docker: besser `HA_TOKEN_FILE`, nie ins Repository) |
+| `HA_TOKEN_FILE` | – | – | Datei mit dem Token, z. B. das Docker-Secret `/run/secrets/ha_token`; hat Vorrang vor `HA_TOKEN` |
 | `DATA_DIR` | – | `/data` | Datenverzeichnis mit `images/` und `templates/` |
 | `MODEL_DIR` | – | `/opt/wasseruhr/model` | initiales Modell, wird beim ersten Start in ein leeres `DATA_DIR` übernommen |
 
@@ -370,7 +383,10 @@ Bezeichner sind englisch). Neue Texte immer in beide Kataloge eintragen
 **Neue Version veröffentlichen:** Version in `wasseruhr_cv/config.yaml`,
 `wasseruhr_cv/app/__init__.py` und `pyproject.toml` erhöhen (ein Test prüft,
 dass alle gleich sind), Eintrag in `wasseruhr_cv/CHANGELOG.md`, auf `main`
-pushen. Home Assistant bietet das Update dann im Add-on an.
+pushen. Home Assistant bietet das Update dann im Add-on an. Die CI baut das
+Image für beide Architekturen, startet es unter dem AppArmor-Profil und prüft
+das Update von der Vorversion mit `tests/upgrade.sh`. Das Skript läuft auch
+lokal: `tests/upgrade.sh <altes Image> <neues Image>`.
 
 ## Lizenz
 

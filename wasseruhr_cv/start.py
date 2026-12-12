@@ -4,11 +4,14 @@ In the add-on the script turns the options from /data/options.json into the
 environment variables of the web service. Without options.json (Docker
 Compose) the environment variables apply unchanged. Options of version 1.x
 (German names) are taken over once via the Supervisor. Then the configuration
-is checked and the service started: port 8099 for ingress/internal, optionally
-HTTP and HTTPS for the local network (see app/server.py)."""
+is checked, the data folder is handed over to an unprivileged user and root is
+given up (see app/privileges.py). Only then is the service loaded and started:
+port 8099 for ingress/internal, optionally HTTP and HTTPS for the local network
+(see app/server.py)."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import sys
@@ -102,6 +105,41 @@ def migrate_addon_options(options: dict) -> dict:
     return new
 
 
+def leave_root(config):
+    """Started as root (add-on, Docker): hand the data folder over to an
+    unprivileged user and give up root before the service touches any data.
+    Returns the configuration to start with."""
+    from app import privileges
+
+    user = privileges.target_user(config.data_dir)
+    if user is None:
+        return config
+    try:
+        changed = privileges.hand_over(config.data_dir, user)
+    except OSError as e:
+        say(T("start.stays_root", path=config.data_dir, uid=user.uid, error=e.strerror or e))
+        return config
+    if changed:
+        say(T("start.data_handed_over", path=config.data_dir, uid=user.uid, n=changed))
+    if config.https:
+        certificate = config.ssl_path(config.certificate)
+        key = config.ssl_path(config.certificate_key)
+        if certificate.is_file() and key.is_file():
+            try:
+                copies = privileges.private_copy({"certificate.pem": certificate, "key.pem": key}, user)
+                config = dataclasses.replace(config, tls_copy=(copies["certificate.pem"], copies["key.pem"]))
+            except OSError:
+                pass  # app/server.py reports the unusable certificate and falls back
+    # The app reads its configuration again: a token from HA_TOKEN_FILE is passed
+    # on in the process environment, the file may be readable for root only.
+    if config.ha_token and os.environ.get("HA_TOKEN_FILE"):
+        os.environ["HA_TOKEN"] = config.ha_token
+        del os.environ["HA_TOKEN_FILE"]
+    privileges.drop(user)
+    say(T("start.user", uid=user.uid, gid=user.gid))
+    return config
+
+
 def main() -> None:
     addon = OPTIONS.is_file()
     try:
@@ -119,8 +157,10 @@ def main() -> None:
     except ConfigError as e:
         abort(T("start.config", error=e))
 
+    config = leave_root(config)
+
     from app import ha
-    from app.main import app
+    from app.main import app  # creates the app: only now, without root
     from app.server import start
 
     if config.ha_token:  # LANGUAGE=auto: the very first messages already in the language of HA

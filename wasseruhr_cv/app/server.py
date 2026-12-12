@@ -39,10 +39,14 @@ class _Server(uvicorn.Server):
 def tls_files(config: Config) -> tuple[Path, Path, Text]:
     """(certificate, key, description). Falls back to a self-signed certificate."""
     certificate, key = config.ssl_path(config.certificate), config.ssl_path(config.certificate_key)
-    if certificate.is_file() and key.is_file():
+    if config.tls_copy:  # readable copy for the service user (see app/privileges.py)
+        certificate_file, key_file = config.tls_copy
+    else:
+        certificate_file, key_file = certificate, key
+    if certificate_file.is_file() and key_file.is_file():
         try:
-            ssl.create_default_context(ssl.Purpose.CLIENT_AUTH).load_cert_chain(certificate, key)
-            return certificate, key, T("server.certificate", path=certificate)
+            ssl.create_default_context(ssl.Purpose.CLIENT_AUTH).load_cert_chain(certificate_file, key_file)
+            return certificate_file, key_file, T("server.certificate", path=certificate)
         except (ssl.SSLError, OSError) as e:
             log.warning(T("log.https_unusable", certificate=certificate, key=key, error=e))
     else:

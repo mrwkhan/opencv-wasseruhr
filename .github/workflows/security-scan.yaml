@@ -1,0 +1,36 @@
+name: Security scan
+
+# Scans the image for known vulnerabilities (BSI IT-Grundschutz SYS.1.6.A6,
+# A13, A14): weekly, because new vulnerabilities become known without any change
+# here, and for every change. Fails if a high or critical vulnerability has a fix:
+# then update the base image or package (Dependabot usually proposes it already)
+# and publish a new version.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Image vulnerabilities
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t wasseruhr-cv:scan wasseruhr_cv
+      - name: Scan with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: wasseruhr-cv:scan
+          only-fixed: "true"
+          severity-cutoff: high
+          fail-build: "true"
+          output-format: table

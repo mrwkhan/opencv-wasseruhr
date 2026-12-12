@@ -93,6 +93,9 @@ class Config:
     certificate: str = "fullchain.pem"  # relative to ssl_dir or absolute
     certificate_key: str = "privkey.pem"
     ssl_dir: Path = Path("/ssl")
+    # Private copy of certificate and key, made by start.py before it gives up
+    # root (files under /ssl may be readable for root only). Not an option.
+    tls_copy: tuple[Path, Path] | None = field(default=None, repr=False)
 
     # "en"/"de" fixed, "auto" = pages follow the browser, log and sensor follow
     # Home Assistant (see i18n.py)
@@ -133,7 +136,7 @@ class Config:
             camera=(env.get("CAMERA") or "").strip() or None,
             ha_url=(env.get("HA_URL") or "").strip() or "http://supervisor/core/api",
             supervisor_url=(env.get("SUPERVISOR_URL") or "").strip() or "http://supervisor",
-            ha_token=(env.get("HA_TOKEN") or env.get("SUPERVISOR_TOKEN") or "").strip() or None,
+            ha_token=_token(env),
             admin_ingress_only=_switch(env, "ADMIN_INGRESS_ONLY", False),
             is_addon=bool((env.get("SUPERVISOR_TOKEN") or "").strip()),
             interval_minutes=_number(env, "INTERVAL_MINUTES", 5, int),
@@ -190,6 +193,22 @@ def _number(env: Mapping[str, str], name: str, default, kind):
         return kind(raw.strip().replace(",", ".") if kind is float else raw.strip())
     except ValueError:
         raise ConfigError(T("config.number", name=name, value=repr(raw))) from None
+
+
+def _token(env: Mapping[str, str]) -> str | None:
+    """Access token for Home Assistant. HA_TOKEN_FILE names a file that holds it,
+    e.g. a Docker secret under /run/secrets, so the token is neither in the
+    compose file nor in the container configuration (BSI SYS.1.6.A8)."""
+    file = (env.get("HA_TOKEN_FILE") or "").strip()
+    if file:
+        try:
+            token = Path(file).read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError) as e:
+            raise ConfigError(T("config.token_file", file=file, error=getattr(e, "strerror", None) or e)) from None
+        if not token:
+            raise ConfigError(T("config.token_file_empty", file=file))
+        return token
+    return (env.get("HA_TOKEN") or env.get("SUPERVISOR_TOKEN") or "").strip() or None
 
 
 _CAMERA = re.compile(r"camera\.[a-z0-9_]+")

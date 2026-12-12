@@ -119,6 +119,14 @@ export are only possible through the sidebar by default (switch
 add-on anything (origin check). Images are limited to 10 MB and 25 megapixels,
 model imports to 300 MB.
 
+**Protection of the container:** the add-on runs without root privileges as
+its own user and is confined by its own AppArmor profile. It may only write to
+its data directory and temporary files, and it contains no setuid programs.
+Home Assistant counts the own profile in the add-on's security rating. Details
+and the comparison with the BSI IT-Grundschutz module SYS.1.6
+Containerisierung are in
+[SECURITY.md](https://github.com/mrwkhan/opencv-wasseruhr/blob/main/SECURITY.md).
+
 ## Training
 
 **Sidebar → Wasseruhr-CV → Training** shows the latest reading with the
@@ -197,6 +205,9 @@ images with the new ROIs on restart.
   data directory and are part of every **Home Assistant backup**.
 - **Updates** appear under Settings → Updates like for any add-on. What was
   learned is kept, the initial model is never installed again.
+- **Update to 2.1:** on the first start the add-on hands its data directory
+  over to its own user (UID 10001). Only the owners change, no file is changed
+  or deleted, and going back to 2.0 keeps working.
 - **Careful when uninstalling:** this deletes the data directory. Export on
   the admin page first.
 - Exports contain the full camera images of your meter, so do not share them
@@ -350,6 +361,14 @@ Löschen, Import und Export sind standardmäßig nur über die Seitenleiste mög
 dem Add-on nichts beibringen (Ursprungsprüfung). Bilder sind auf 10 MB und
 25 Megapixel begrenzt, Modell-Importe auf 300 MB.
 
+**Schutz des Containers:** Das Add-on läuft ohne Root-Rechte als eigener
+Benutzer und ist durch ein eigenes AppArmor-Profil eingegrenzt. Es darf nur in
+sein Datenverzeichnis und in temporäre Dateien schreiben und enthält keine
+setuid-Programme. Home Assistant rechnet das eigene Profil in die
+Sicherheitsbewertung des Add-ons ein. Details und den Abgleich mit dem
+BSI-IT-Grundschutz-Baustein SYS.1.6 Containerisierung enthält
+[SECURITY.de.md](https://github.com/mrwkhan/opencv-wasseruhr/blob/main/SECURITY.de.md).
+
 ## Nachlernen
 
 **Seitenleiste → Wasseruhr-CV → Nachlernen** zeigt die letzte Ablesung mit
@@ -430,6 +449,10 @@ Lernbildern mit den neuen ROIs neu erzeugt.
   Add-ons und sind in jeder **Home-Assistant-Datensicherung** enthalten.
 - **Updates** erscheinen wie bei jedem Add-on unter Einstellungen → Updates.
   Gelerntes bleibt erhalten, das initiale Modell wird nie erneut eingespielt.
+- **Update auf 2.1:** Beim ersten Start übergibt das Add-on sein
+  Datenverzeichnis an den eigenen Benutzer (UID 10001). Dabei ändern sich nur
+  die Eigentümer, keine Datei wird verändert oder gelöscht, und der Weg zurück
+  auf 2.0 funktioniert weiter.
 - **Achtung beim Deinstallieren:** Das löscht das Datenverzeichnis. Vorher in
   der Verwaltung exportieren.
 - Exporte enthalten die vollständigen Kamerabilder deiner Uhr, deshalb nicht

@@ -48,21 +48,74 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    env:
+      # Like the Supervisor: Docker's init, own AppArmor profile, no seccomp
+      SUPERVISOR_LIKE: --init --security-opt apparmor=wasseruhr_cv --security-opt seccomp=unconfined
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build image (like the Supervisor)
-        run: docker build --build-arg BUILD_ARCH=${{ matrix.arch }} -t wasseruhr-cv:ci wasseruhr_cv
-      - name: Start, learn, read
+          fetch-depth: 0 # the previous release for the upgrade test
+      - name: Load the AppArmor profile of the add-on
         run: |
-          docker run -d --name wucv -p 8099:8099 wasseruhr-cv:ci
+          sudo apparmor_parser --replace wasseruhr_cv/apparmor.txt
+          sudo aa-status | grep wasseruhr_cv
+      - name: Build image (like the Supervisor)
+        run: |
+          version=$(sed -n 's/^version: "\(.*\)"$/\1/p' wasseruhr_cv/config.yaml)
+          docker build --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION="$version" \
+            -t wasseruhr-cv:ci wasseruhr_cv
+      - name: Start, learn, read (AppArmor, without root)
+        run: |
+          docker run -d --name wucv $SUPERVISOR_LIKE -p 8099:8099 wasseruhr-cv:ci
           for i in $(seq 1 30); do curl -sf http://localhost:8099/health && break; sleep 1; done
           curl -sf -X POST -H "Content-Type: image/jpeg" --data-binary @tests/example.jpg \
             "http://localhost:8099/learn?value=506.388"
           curl -sf -X POST -H "Content-Type: image/jpeg" --data-binary @tests/example.jpg \
             http://localhost:8099/read | tee reading.json
           python3 -c "import json; d = json.load(open('reading.json')); assert d['certain'] and d['value'] == 506.388, d"
+          docker top wucv -o pid,uid,args
+          test "$(docker top wucv -o pid,uid,args | awk '/start.py/ && !/docker-init/ {print $2}')" = 10001
+          docker exec wucv python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/health')"
+      - name: HTTPS with a key only root can read
+        run: |
+          mkdir ssl
+          openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 1 -subj /CN=ci \
+            -keyout ssl/privkey.pem -out ssl/fullchain.pem 2>/dev/null
+          sudo chown root:root ssl/*.pem && sudo chmod 600 ssl/privkey.pem
+          docker run -d --name wucv-tls $SUPERVISOR_LIKE -e HTTPS=true -v "$PWD/ssl:/ssl:ro" \
+            -p 8443:8443 wasseruhr-cv:ci
+          for i in $(seq 1 30); do curl -skf https://localhost:8443/health && break; sleep 1; done
+          echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -subject | grep -q "CN *= *ci"
+      - name: Upgrade from the previous release without data loss
+        run: |
+          release=$(git log --format=%H -1 -G '^version:' -- wasseruhr_cv/config.yaml)
+          git worktree add ../previous "$release~1"
+          grep '^version' ../previous/wasseruhr_cv/config.yaml
+          docker build -t wasseruhr-cv:previous ../previous/wasseruhr_cv
+          tests/upgrade.sh wasseruhr-cv:previous wasseruhr-cv:ci $SUPERVISOR_LIKE
+      - name: Hardened Docker Compose
+        run: |
+          docker stop wucv wucv-tls # frees the ports, the logs stay
+          docker tag wasseruhr-cv:ci wasseruhr-cv:latest
+          mkdir -p data
+          docker compose up -d --no-build
+          for i in $(seq 1 30); do curl -sf http://localhost:8099/health && break; sleep 1; done
+          curl -sf -X POST -H "Content-Type: image/jpeg" --data-binary @tests/example.jpg \
+            "http://localhost:8099/learn?value=506.388"
+          curl -sf -X POST -H "Content-Type: image/jpeg" --data-binary @tests/example.jpg \
+            http://localhost:8099/read | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['certain'], d"
+          ls -ln data
+          docker compose logs
+          docker compose down
+      - name: No AppArmor denials
+        if: always()
+        run: |
+          if sudo journalctl -k --no-pager | grep 'apparmor="DENIED"' | grep 'profile="wasseruhr_cv"'; then
+            echo "AppArmor denied access, see above"; exit 1
+          fi
       - name: Log
         if: always()
-        run: docker logs wucv
+        run: |
+          docker logs wucv || true
+          docker logs wucv-tls || true

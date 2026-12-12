@@ -93,7 +93,8 @@ curl http://localhost:8099/health        # -> {"ok":true}
 ```
 
 Training page: `http://<host>:8099/`, admin page: `http://<host>:8099/admin`.
-For automatic reading set `CAMERA`, `HA_URL` and `HA_TOKEN` (see
+For automatic reading set `CAMERA` and `HA_URL` and pass the token as a
+Docker secret with `HA_TOKEN_FILE` (see
 [docker-compose.yml](docker-compose.yml)). All data lives in `./data` and
 survives restarts and updates:
 
@@ -103,6 +104,13 @@ data/
   templates/           digit templates created from them, <digit>/<timestamp>_r<wheel>.png
   meter_reading.json   last confirmed meter reading of the automatic reading
 ```
+
+The container runs **without root**: on start it hands `./data` over to its
+own user (UID 10001) and then gives up root. If `./data` already belongs to
+your host user, that owner is kept, so create the folder as your user before
+the first start if you want to look into it without `sudo`. The compose file
+also makes the file system read-only, drops all but five capabilities and
+limits memory, CPU, processes and log size, see [SECURITY.md](SECURITY.md).
 
 Settings via the environment variables in
 [docker-compose.yml](docker-compose.yml), see [Configuration](#configuration).
@@ -120,7 +128,9 @@ marks an uncertain wheel.
 > network, never forward them in your router. Websites in the browser cannot
 > teach it anything (origin check), images are limited to 10 MB and 25
 > megapixels. In the add-on, HTTP and HTTPS in the local network are off by
-> default.
+> default. The container runs without root privileges, the add-on with its
+> own AppArmor profile. How this meets the BSI IT-Grundschutz module SYS.1.6
+> Containerisierung is described in [SECURITY.md](SECURITY.md).
 
 > **Privacy:** running training images show your own water meter including
 > its readings. `data/` and model exports (`*.zip`) are therefore excluded via
@@ -231,7 +241,8 @@ variables. Switches are toggles in the add-on; in Docker they take `true` or
 | `LOG_LEVEL` | `log_level` | `INFO` | `DEBUG` also shows skipped duplicates |
 | `PORT` | – | `8099` | main port (add-on: ingress/internal, Docker: the published port) |
 | `HA_URL` | – | `http://supervisor/core/api` | Home Assistant REST API, for Docker e.g. `http://homeassistant.local:8123/api` |
-| `HA_TOKEN` | – | automatic in the add-on | long-lived access token (Docker: in `.env`, never in the repository) |
+| `HA_TOKEN` | – | automatic in the add-on | long-lived access token (Docker: better `HA_TOKEN_FILE`, never in the repository) |
+| `HA_TOKEN_FILE` | – | – | file with the token, e.g. the Docker secret `/run/secrets/ha_token`; takes precedence over `HA_TOKEN` |
 | `DATA_DIR` | – | `/data` | data directory with `images/` and `templates/` |
 | `MODEL_DIR` | – | `/opt/wasseruhr/model` | initial model, copied into an empty `DATA_DIR` on first start |
 
@@ -364,7 +375,8 @@ repository.yaml          makes the repository a Home Assistant add-on repository
 wasseruhr_cv/            the add-on (build context for HA and Docker Compose)
   config.yaml            add-on definition: options, ingress, ports
   translations/          option texts in Home Assistant (en, de)
-  Dockerfile, start.py   image and start (options -> environment variables)
+  Dockerfile, start.py   image and start (options -> environment variables, give up root)
+  apparmor.txt           AppArmor profile of the add-on (loaded by the Supervisor)
   DOCS.md, CHANGELOG.md  documentation shown in the add-on (English and German)
   app/                   the service (FastAPI + OpenCV)
     recognition.py       preprocessing, template matching
@@ -379,10 +391,13 @@ wasseruhr_cv/            the add-on (build context for HA and Docker Compose)
     i18n.py, texts/      English/German: language selection, text catalogues
     migration.py         takes over data and options of version 1.x
     server.py            main port + optional HTTP/HTTPS in one process
+    privileges.py        hand over /data and give up root
     main.py              endpoints, logging
   model/                 initial model: images/ (counter only, PNG), templates/
 tests/                   pytest; test images blacked out except for the counter
-docker-compose.yml       standalone operation
+  upgrade.sh             previous -> new image on the same data, compared byte for byte
+docker-compose.yml       standalone operation, hardened
+SECURITY.md              security model, BSI IT-Grundschutz SYS.1.6 (German: SECURITY.de.md)
 ```
 
 New texts always go into both catalogues (`texts/en.json`, `texts/de.json`).
@@ -390,7 +405,10 @@ New texts always go into both catalogues (`texts/en.json`, `texts/de.json`).
 **Publishing a new version:** raise the version in `wasseruhr_cv/config.yaml`,
 `wasseruhr_cv/app/__init__.py` and `pyproject.toml` (a test checks that all
 are equal), add an entry to `wasseruhr_cv/CHANGELOG.md`, push to `main`. Home
-Assistant then offers the update in the add-on.
+Assistant then offers the update in the add-on. The CI builds the image for
+both architectures, runs it under the AppArmor profile and checks the upgrade
+from the previous version with `tests/upgrade.sh`, which you can also run
+locally: `tests/upgrade.sh <old image> <new image>`.
 
 ## License
 
