@@ -33,11 +33,10 @@ trap cleanup EXIT
 fail() { echo "FAILED: $*" >&2; docker logs "$RUN" 2>&1 | tail -40 >&2 || true; exit 1; }
 step() { echo; echo "== $*"; }
 
-volume() {
-  local v="wucv-upgrade-$1-$$"
-  docker volume create "$v" >/dev/null
-  VOLUMES+=("$v")
-  echo "$v"
+volume() {  # volume NAME: creates a volume for this run, sets V and removes it at the end
+  V="wucv-upgrade-$1-$$"
+  docker volume create "$V" >/dev/null
+  VOLUMES+=("$V")
 }
 
 # start IMAGE VOLUME [docker run arguments ...]: HTTPS on, waits for /health
@@ -134,7 +133,7 @@ uid_of_service() {
 
 # ---------------------------------------------------------------------------
 step "1. $OLD -> $NEW -> $OLD (add-on: options.json of the Supervisor, root only)"
-V=$(volume previous)
+volume previous
 docker run --rm --entrypoint sh -v "$V:/data" "$NEW" -c '
 echo "{\"learning\": true, \"https\": true, \"interval_minutes\": 0, \"language\": \"auto\"}" >/data/options.json
 chmod 600 /data/options.json'
@@ -171,7 +170,7 @@ echo "ok: upgrade and downgrade without data loss"
 
 # ---------------------------------------------------------------------------
 step "2. data of version 1.x -> $NEW"
-V=$(volume legacy)
+volume legacy
 docker run --rm --entrypoint sh -v "$V:/data" -v "$HERE:/tests:ro" "$NEW" -c '
 set -e
 mkdir -p /data/lernbilder /data/vorlagen /data/tls
@@ -200,7 +199,7 @@ echo "ok: data of version 1.x taken over without loss"
 
 # ---------------------------------------------------------------------------
 step "3. data folder of a host user (UID 1234) -> $NEW"
-V=$(volume host)
+volume host
 docker run --rm --entrypoint sh -v "$V:/data" -v "$HERE:/tests:ro" "$NEW" -c '
 set -e
 mkdir -p /data/images
