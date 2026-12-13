@@ -107,7 +107,8 @@ data/
 ```
 
 Der Container läuft **ohne Root**: Beim Start übergibt er `./data` an den
-eigenen Benutzer (UID 10001) und gibt root danach ab. Gehört `./data` schon
+eigenen Benutzer (UID 10001) und gibt root danach ab (scheitert das, läuft er
+als root weiter und meldet das im Protokoll). Gehört `./data` schon
 deinem Benutzer auf dem Host, bleibt dieser Eigentümer. Lege den Ordner also
 vor dem ersten Start als eigener Benutzer an, wenn du ohne `sudo` hineinschauen
 willst. Die Compose-Datei macht außerdem das Dateisystem schreibgeschützt,

@@ -106,7 +106,8 @@ data/
 ```
 
 The container runs **without root**: on start it hands `./data` over to its
-own user (UID 10001) and then gives up root. If `./data` already belongs to
+own user (UID 10001) and then gives up root (if that fails, it keeps running
+as root and says so in the log). If `./data` already belongs to
 your host user, that owner is kept, so create the folder as your user before
 the first start if you want to look into it without `sudo`. The compose file
 also makes the file system read-only, drops all but five capabilities and

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.1
+
+**English**
+
+- **Without root only where it works:** running without root is an extra
+  layer, not a requirement. If root cannot be given up (for example when the
+  container lacks the capabilities SETUID and SETGID) or the HTTPS key cannot
+  be copied, the service now keeps running as root, as up to version 2.0, and
+  says so in the log. Before, the start was aborted or HTTPS failed.
+
+**Deutsch**
+
+- **Ohne Root nur, wo es geht:** Der Betrieb ohne Root ist eine zusätzliche
+  Schutzschicht, keine Voraussetzung. Lassen sich die Root-Rechte nicht abgeben
+  (etwa wenn dem Container die Capabilities SETUID und SETGID fehlen) oder lässt
+  sich der HTTPS-Schlüssel nicht kopieren, läuft der Dienst jetzt wie bis
+  Version 2.0 als root weiter und meldet das im Protokoll. Bisher brach der
+  Start ab oder HTTPS fiel aus.
+
 ## 2.1.0
 
 **English**

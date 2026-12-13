@@ -14,6 +14,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -108,7 +109,9 @@ def migrate_addon_options(options: dict) -> dict:
 def leave_root(config):
     """Started as root (add-on, Docker): hand the data folder over to an
     unprivileged user and give up root before the service touches any data.
-    Returns the configuration to start with."""
+    Running without root is an extra layer, not a requirement: if a step fails,
+    the service keeps running as root, as up to version 2.0. Returns the
+    configuration to start with."""
     from app import privileges
 
     user = privileges.target_user(config.data_dir)
@@ -121,22 +124,33 @@ def leave_root(config):
         return config
     if changed:
         say(T("start.data_handed_over", path=config.data_dir, uid=user.uid, n=changed))
+    copies = None
     if config.https:
         certificate = config.ssl_path(config.certificate)
         key = config.ssl_path(config.certificate_key)
         if certificate.is_file() and key.is_file():
             try:
                 copies = privileges.private_copy({"certificate.pem": certificate, "key.pem": key}, user)
-                config = dataclasses.replace(config, tls_copy=(copies["certificate.pem"], copies["key.pem"]))
-            except OSError:
-                pass  # app/server.py reports the unusable certificate and falls back
+            except OSError as e:
+                say(T("start.certificate_stays_root", path=key, uid=user.uid, error=e.strerror or e))
+                return config
+    try:
+        privileges.drop(user)
+    except (OSError, RuntimeError) as e:
+        if not privileges.is_root():
+            raise  # root is already given up: there is no way back
+        say(T("start.drop_failed", error=getattr(e, "strerror", None) or e))
+        if copies:
+            shutil.rmtree(copies["key.pem"].parent, ignore_errors=True)
+        return config
     # The app reads its configuration again: a token from HA_TOKEN_FILE is passed
     # on in the process environment, the file may be readable for root only.
     if config.ha_token and os.environ.get("HA_TOKEN_FILE"):
         os.environ["HA_TOKEN"] = config.ha_token
         del os.environ["HA_TOKEN_FILE"]
-    privileges.drop(user)
     say(T("start.user", uid=user.uid, gid=user.gid))
+    if copies:
+        config = dataclasses.replace(config, tls_copy=(copies["certificate.pem"], copies["key.pem"]))
     return config
 
 

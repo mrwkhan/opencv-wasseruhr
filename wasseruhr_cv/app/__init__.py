@@ -2,7 +2,7 @@
 
 import os
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 
 # Protection against decompression bombs: a JPEG of a few hundred bytes can
 # claim 30000x30000 pixels and request gigabytes when decoded. OpenCV reads this
