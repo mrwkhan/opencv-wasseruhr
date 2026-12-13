@@ -235,6 +235,8 @@
   "start.user": "Läuft ohne Root-Rechte als UID {uid}, GID {gid}.",
   "start.data_handed_over": "Datenordner {path} an UID {uid} übergeben, geänderte Einträge: {n}.",
   "start.stays_root": "Datenordner {path} konnte nicht an UID {uid} übergeben werden ({error}). Der Dienst läuft weiter als root.",
+  "start.certificate_stays_root": "HTTPS-Schlüssel {path} konnte nicht für UID {uid} kopiert werden ({error}). Der Dienst läuft weiter als root.",
+  "start.drop_failed": "Root-Rechte konnten nicht abgegeben werden ({error}). Der Dienst läuft weiter als root.",
 
   "model.empty": "Leerer Request-Body – ZIP-Datei erwartet",
   "model.too_large": "ZIP ist größer als {mb} MB",

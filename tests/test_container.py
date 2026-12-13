@@ -186,6 +186,59 @@ def test_leave_root_stays_root_if_the_hand_over_fails(tmp_path, steps, monkeypat
     assert steps == []  # no drop: as before, nothing becomes unreadable
 
 
+def https_config(tmp_path, **env):
+    ssl_dir = tmp_path / "ssl"
+    ssl_dir.mkdir()
+    (ssl_dir / "fullchain.pem").write_text("CERT")
+    (ssl_dir / "privkey.pem").write_text("KEY")
+    return Config.from_env({"DATA_DIR": str(tmp_path), "HTTPS": "true", "SSL_DIR": str(ssl_dir), **env})
+
+
+def test_leave_root_stays_root_if_the_certificate_cannot_be_copied(tmp_path, steps, monkeypatch):
+    def refuse(files, user):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(privileges, "private_copy", refuse)
+    config = https_config(tmp_path)
+    assert start.leave_root(config) == config
+    assert steps == ["hand_over"]  # no drop: root can still read the key under /ssl
+
+
+def test_leave_root_stays_root_if_root_cannot_be_given_up(tmp_path, steps, monkeypatch):
+    def refuse(user):
+        steps.append("drop")
+        raise PermissionError(1, "Operation not permitted")
+
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    monkeypatch.setattr(privileges, "private_copy", lambda files, user: {
+        "certificate.pem": copy / "certificate.pem", "key.pem": copy / "key.pem"})
+    monkeypatch.setattr(privileges, "drop", refuse)
+    monkeypatch.setattr(privileges, "is_root", lambda: True)
+    said = []
+    monkeypatch.setattr(start, "say", said.append)
+    token = tmp_path / "ha_token"
+    token.write_text("abc\n")
+    monkeypatch.setenv("HA_TOKEN_FILE", str(token))
+    monkeypatch.delenv("HA_TOKEN", raising=False)
+    config = https_config(tmp_path, HA_TOKEN_FILE=str(token))
+    assert start.leave_root(config) == config  # without the copy: root reads the original
+    assert steps == ["hand_over", "drop"]
+    assert (said[-1].key, said[-1].values) == ("start.drop_failed", {"error": "Operation not permitted"})
+    assert not copy.exists()
+    assert os.environ["HA_TOKEN_FILE"] == str(token) and "HA_TOKEN" not in os.environ
+
+
+def test_leave_root_stops_if_root_is_lost_halfway(tmp_path, steps, monkeypatch):
+    def lose_root(user):
+        raise OSError(22, "Invalid argument")
+
+    monkeypatch.setattr(privileges, "drop", lose_root)
+    monkeypatch.setattr(privileges, "is_root", lambda: False)
+    with pytest.raises(OSError):
+        start.leave_root(Config(data_dir=tmp_path))
+
+
 def test_leave_root_copies_the_certificate_and_passes_the_token_on(tmp_path, steps, monkeypatch):
     ssl_dir = tmp_path / "ssl"
     ssl_dir.mkdir()

@@ -122,7 +122,8 @@ model imports to 300 MB.
 **Protection of the container:** the add-on runs without root privileges as
 its own user and is confined by its own AppArmor profile. It may only write to
 its data directory and temporary files, and it contains no setuid programs.
-Home Assistant counts the own profile in the add-on's security rating. Details
+If root cannot be given up, the add-on keeps running as root, as up to version
+2.0, and says so in the log. Home Assistant counts the own profile in the add-on's security rating. Details
 and the comparison with the BSI IT-Grundschutz module SYS.1.6
 Containerisierung are in
 [SECURITY.md](https://github.com/mrwkhan/opencv-wasseruhr/blob/main/SECURITY.md).
@@ -364,7 +365,9 @@ dem Add-on nichts beibringen (Ursprungsprüfung). Bilder sind auf 10 MB und
 **Schutz des Containers:** Das Add-on läuft ohne Root-Rechte als eigener
 Benutzer und ist durch ein eigenes AppArmor-Profil eingegrenzt. Es darf nur in
 sein Datenverzeichnis und in temporäre Dateien schreiben und enthält keine
-setuid-Programme. Home Assistant rechnet das eigene Profil in die
+setuid-Programme. Lassen sich die Root-Rechte nicht abgeben, läuft das Add-on
+wie bis Version 2.0 als root weiter und meldet das im Protokoll. Home Assistant
+rechnet das eigene Profil in die
 Sicherheitsbewertung des Add-ons ein. Details und den Abgleich mit dem
 BSI-IT-Grundschutz-Baustein SYS.1.6 Containerisierung enthält
 [SECURITY.de.md](https://github.com/mrwkhan/opencv-wasseruhr/blob/main/SECURITY.de.md).

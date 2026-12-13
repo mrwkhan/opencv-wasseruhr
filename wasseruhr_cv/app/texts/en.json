@@ -235,6 +235,8 @@
   "start.user": "Running without root privileges as UID {uid}, GID {gid}.",
   "start.data_handed_over": "Data folder {path} handed over to UID {uid}, entries changed: {n}.",
   "start.stays_root": "Data folder {path} could not be handed over to UID {uid} ({error}). The service keeps running as root.",
+  "start.certificate_stays_root": "HTTPS key {path} could not be copied for UID {uid} ({error}). The service keeps running as root.",
+  "start.drop_failed": "Root privileges could not be given up ({error}). The service keeps running as root.",
 
   "model.empty": "Empty request body – ZIP file expected",
   "model.too_large": "ZIP is larger than {mb} MB",
